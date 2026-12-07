@@ -111,7 +111,7 @@ Se ejecutaron tres fases de pruebas en `packages/dotbep-compat-test`. Los result
 
 ### Alcance y límites de la evidencia
 
-Los tres archivos de pruebas se incorporaron a esta worktree documental junto con el `package-lock.json`. Se verificó la identidad de los cuatro archivos mediante SHA-256 respecto de sus originales en `develop`. Posteriormente se ejecutó `npm ci`, seguido de `npm test` y `npm run typecheck` desde esta rama: las siete suites y los 18 tests finalizaron correctamente, y TypeScript devolvió código de salida 0. Los archivos todavía no están incluidos en un commit.
+Los tres archivos de pruebas se incorporaron a esta worktree documental junto con el `package-lock.json`. Se verificó la identidad de los cuatro archivos mediante SHA-256 respecto de sus originales en `develop`. Posteriormente se ejecutó `npm ci`, seguido de `npm test` y `npm run typecheck` desde esta rama: las siete suites y los 18 tests finalizaron correctamente, y TypeScript devolvió código de salida 0. La ejecución de estas verificaciones se realizó antes de incorporar los archivos al commit documental de esta rama.
 
 Las pruebas de serialización utilizan una instancia construida para el test; no demuestran que todos los objetos generados por el motor real sean serializables ni que todos los valores admitidos por `Record<string, unknown>` puedan persistirse sin pérdida. En particular, JSON no conserva todos los valores posibles de JavaScript. Los resultados de estas pruebas no autorizan a aceptar silenciosamente valores no representables: la futura capa de persistencia deberá validar el payload y reportar errores de forma explícita.
 
