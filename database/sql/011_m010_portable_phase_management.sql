@@ -73,8 +73,8 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF @@TRANCOUNT <> 0 AND XACT_STATE() = 0
-        THROW 51410, N'Estado transaccional no valido.', 1;
+    IF @@TRANCOUNT <> 0
+        THROW 51121, N'El procedimiento no admite una transaccion externa.', 1;
 
     IF @InversionId IS NULL
        OR @FaseDestinoId IS NULL
