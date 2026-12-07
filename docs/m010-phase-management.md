@@ -248,6 +248,16 @@ No ejecutar las actividades 2–9 automáticamente ni modificar DEV/QA/PROD como
 - `database/sql/001_inversiones_expedientes.sql`: línea base inicial de inversión, fase e historial.
 - Evidencia de ejecución M010.10 en `dotBEP_PE_M005_TEST`, reportada el 2026-12-07.
 
-## 10. Nota de coherencia documental
+## 10. Diagnóstico previo a la migración portable
+
+Se incorpora el script de solo lectura:
+
+`database/sql/diagnostics/010_m010_schema_reconciliation.sql`
+
+Debe ejecutarse en `dotBEP_PE_M005_TEST` y conservarse su salida completa. Captura propiedades de la base, columnas y tipos físicos, restricciones, claves foráneas, índices, parámetros y definición del procedimiento. No modifica objetos ni datos.
+
+La salida es el insumo obligatorio para comparar el esquema real con `001_inversiones_expedientes.sql` y diseñar una migración M010 portable sin asumir que el DDL inicial coincide con el esquema desplegado.
+
+## 11. Nota de coherencia documental
 
 `docs/architecture.md` todavía contiene referencias a PostgreSQL, mientras que el modelo físico y la implementación M010 trabajada para este entorno usan SQL Server. Esta discrepancia documental debe reconciliarse en una tarea de arquitectura independiente; este documento no cambia la decisión tecnológica ni el DDL general.
