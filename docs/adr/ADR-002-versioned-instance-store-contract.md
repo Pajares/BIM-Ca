@@ -1,9 +1,9 @@
 # ADR-002 — Evolución del contrato de almacenamiento para concurrencia optimista
 
-**Estado:** propuesta técnica; pendiente de revisión y aceptación  \
-**Fecha:** 2026-12-07  \
-**Rama:** `feature/workflow-instance-store-design`  \
-**Relacionado:** ADR-001 — Persistencia del motor de workflows  \
+**Estado:** propuesta técnica; pendiente de revisión y aceptación
+**Fecha:** 2026-12-07
+**Rama:** `feature/workflow-instance-store-design`
+**Relacionado:** ADR-001 — Persistencia del motor de workflows
 **Versión inspeccionada:** `@dotbep/core@0.2.24`
 
 ## Contexto y problema demostrado
