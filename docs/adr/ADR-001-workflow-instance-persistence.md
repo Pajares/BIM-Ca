@@ -9,6 +9,19 @@
 
 El repositorio contiene una prueba de compatibilidad del motor de workflows. En `packages/dotbep-compat-test/test/workflow.test.ts`, `SharedMapStore` implementa `InstanceStore` usando un `Map<string, WorkflowInstance>` compartido entre adaptadores. La prueba comprueba operaciones del motor y recuperación al reinicializarlo mientras el mismo mapa sigue vivo. No comprueba persistencia en disco, recuperación tras terminar el proceso ni concurrencia entre procesos.
 
+La inspección local de las declaraciones distribuidas de `@dotbep/core@0.2.24` confirmó este contrato exacto:
+
+```ts
+export declare interface InstanceStore {
+    listInstances(): Promise<WorkflowInstance[]>;
+    getInstance(instanceId: string): Promise<WorkflowInstance | null>;
+    saveInstance(instance: WorkflowInstance): Promise<void>;
+    deleteInstance(instanceId: string): Promise<void>;
+}
+```
+
+El paquete declara `EngineInitConfig.storage?: InstanceStore`. El contrato no expone versión esperada, compare-and-swap, transacción por operación ni bloqueo por instancia.
+
 La base de prueba dispone de nueve tablas en el esquema SQL `workflow`. Estas representan el proceso institucional de revisión (instancias de revisión, ciclos, revisiones, observaciones, respuestas, verificaciones y decisiones). No son un almacén genérico del objeto `WorkflowInstance`.
 
 ## Decisión
@@ -23,6 +36,8 @@ El adaptador SQL, cuando se implemente, será la única pieza que traduzca el co
 
 No se reutilizará `workflow.InstanciaRevision` como tabla genérica ni se alterarán las nueve tablas existentes para almacenar el estado serializado del motor.
 
+**Decisión de bloqueo:** no implementar un adaptador SQL productivo que pretenda garantizar concurrencia usando únicamente `rowversion` mientras el motor consuma el contrato actual. Primero debe ampliarse el contrato y el motor para transportar la versión leída hasta la escritura condicional, o demostrarse otra serialización distribuida que cubra la operación completa del motor. El adaptador simple puede servir únicamente para pruebas controladas de un solo proceso, nunca como solución productiva concurrente.
+
 ## Modelo de persistencia propuesto
 
 Crear un área de persistencia independiente (nombre de esquema tentativo: `workflow_engine`) y una tabla de instancias con estos conceptos:
@@ -34,25 +49,21 @@ Crear un área de persistencia independiente (nombre de esquema tentativo: `work
 | Versión de formato | Permitir evolucionar el envelope persistido | Política de migración/versionado |
 | Fecha de creación | Diagnóstico y retención | UTC |
 | Fecha de actualización | Diagnóstico y retención | UTC |
-| Token de concurrencia | Detectar escrituras obsoletas | Resolver limitación del contrato `InstanceStore` |
+| Token de concurrencia | Detectar escrituras obsoletas | Requiere cambio del contrato/motor o serialización distribuida equivalente |
 
-La tabla no debe diseñarse ni migrarse hasta inspeccionar las declaraciones TypeScript exactas distribuidas en `@dotbep/core@0.2.24` y confirmar que el objeto completo puede serializarse y reconstruirse sin pérdida. No se presupone que los identificadores, estados, historial o contexto tengan una forma distinta de la demostrada por los tipos.
+La tabla no debe diseñarse ni migrarse hasta confirmar que el objeto completo puede serializarse y reconstruirse sin pérdida. No se presupone que los identificadores, estados, historial o contexto tengan una forma distinta de la demostrada por los tipos.
 
 El JSON persistido deberá incluir un envelope versionado. La aplicación debe rechazar de forma controlada versiones desconocidas o payloads corruptos; nunca reemplazarlos por una instancia vacía.
 
 ## Hallazgo crítico: concurrencia
 
-El contrato observado de `InstanceStore` expone `saveInstance(instance)`, pero no muestra un parámetro de versión esperada ni una operación compare-and-swap.
+El contrato real de `InstanceStore` solo expone `saveInstance(instance)`. La inspección del JavaScript distribuido mostró que el motor realiza operaciones de lectura-modificación-escritura: obtiene la instancia con `getInstance`, modifica el objeto y posteriormente llama a `saveInstance`. Algunas rutas de automatización guardan estados intermedios y vuelven a guardar.
 
-Un token SQL (`rowversion`) por sí solo no evita que dos procesos carguen la misma versión y el segundo sobrescriba el cambio del primero si el adaptador no conoce la versión que leyó el motor.
+Un token SQL (`rowversion`) por sí solo no evita que dos procesos carguen la misma versión y el segundo sobrescriba el cambio del primero si el adaptador no conoce la versión que leyó el motor. El método `saveInstance` no recibe esa versión ni un identificador de operación.
 
-Por tanto, antes de producción debe elegirse y probarse una de estas alternativas:
+Una exclusión mutua local tampoco protege frente a otros procesos. Un bloqueo SQL por sesión tampoco es suficiente si el adaptador no conoce con certeza el límite de toda la operación del motor y el motor puede realizar varios guardados intermedios.
 
-- ampliar formalmente el contrato del store o envolverlo con una operación de actualización condicional que transporte la versión leída;
-- garantizar exclusión mutua distribuida por instancia durante todo el ciclo leer-modificar-guardar;
-- demostrar en el motor una estrategia de serialización equivalente que abarque todos los procesos que comparten la base.
-
-Un bloqueo en memoria dentro de un único proceso no resuelve concurrencia entre procesos. No se aceptará una implementación que silenciosamente aplique last-write-wins.
+La solución preferida es una evolución coordinada de `@dotbep/core` y su contrato de almacenamiento para que la versión obtenida al leer acompañe a la instancia durante toda la operación y se utilice en una escritura condicional. La escritura debe fallar explícitamente ante versión obsoleta; no debe convertirse silenciosamente en last-write-wins. El diseño concreto de esa extensión requiere modificar y probar el motor, no solo el adaptador.
 
 ## Requisitos del adaptador
 
@@ -86,7 +97,7 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 3. Reinicio real: terminar el proceso Node.js, iniciar otro y recuperar la instancia desde SQL Server.
 4. Operaciones: crear, emitir eventos, cancelar, listar, obtener y eliminar según el contrato real.
 5. Fallos: interrupción durante escritura, payload inválido, versión desconocida y pérdida de conexión.
-6. Concurrencia: dos procesos actualizando la misma instancia; ningún cambio se pierde silenciosamente.
+6. Concurrencia: dos procesos actualizando la misma instancia; ningún cambio se pierde silenciosamente y los conflictos se informan al motor/servicio.
 7. Seguridad: usuario sin permiso no provoca escritura ni transición.
 8. RACI: probar permisos y denegaciones con `skipRaci` desactivado.
 9. Integridad: comprobar que no se altera ninguna de las nueve tablas institucionales por las operaciones genéricas del store.
@@ -94,14 +105,15 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 
 ## Secuencia de implementación
 
-1. Inspeccionar `node_modules/@dotbep/core` en el entorno local y extraer las declaraciones `.d.ts` de `InstanceStore`, `WorkflowInstance` y el runtime.
-2. Confirmar serialización, identificadores, semántica de lista/eliminación y errores del motor.
-3. Resolver formalmente la concurrencia del contrato.
-4. Aprobar el modelo SQL y recién entonces preparar una migración versionada.
-5. Implementar el adaptador y pruebas unitarias.
-6. Implementar pruebas de integración contra una base TEST aislada.
-7. Integrar API, RACI y auditoría.
-8. Revisar seguridad y operación antes de cualquier despliegue.
+1. Inspeccionar las declaraciones `.d.ts` de `InstanceStore` y `WorkflowInstance` de la versión instalada.
+2. **Completado:** confirmar el contrato exacto de `InstanceStore` en `@dotbep/core@0.2.24`; no incluye mecanismo de concurrencia.
+3. Inspeccionar y probar la serialización real del objeto completo y las rutas internas de guardado del motor.
+4. Diseñar y validar una extensión coordinada del contrato y del motor para concurrencia optimista, o justificar una serialización distribuida que abarque toda la operación.
+5. Aprobar el modelo SQL y recién entonces preparar una migración versionada.
+6. Implementar el adaptador y pruebas unitarias.
+7. Implementar pruebas de integración contra una base TEST aislada.
+8. Integrar API, RACI y auditoría.
+9. Revisar seguridad y operación antes de cualquier despliegue.
 
 ## Consecuencias
 
