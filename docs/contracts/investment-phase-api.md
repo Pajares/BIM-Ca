@@ -1,8 +1,8 @@
 # Contrato de aplicación — Cambio de fase de inversión
 
-**Estado:** contrato propuesto para implementar en la API; no representa endpoints ya desplegados.  
-**Módulo:** dotBEP-PE / inversiones.  
-**Persistencia:** SQL Server 2025.  
+**Estado:** contrato propuesto para implementar en la API; no representa endpoints ya desplegados.
+**Módulo:** dotBEP-PE / inversiones.
+**Persistencia:** SQL Server 2025.
 **Relacionado:** `docs/m010-phase-management.md`.
 
 ## 1. Objetivo
