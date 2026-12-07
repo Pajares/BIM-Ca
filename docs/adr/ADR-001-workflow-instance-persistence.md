@@ -7,7 +7,9 @@
 
 ## Contexto
 
-El repositorio contiene una prueba de compatibilidad del motor de workflows. En `packages/dotbep-compat-test/test/workflow.test.ts`, `SharedMapStore` implementa `InstanceStore` usando un `Map<string, WorkflowInstance>` compartido entre adaptadores. La prueba comprueba operaciones del motor y recuperación al reinicializarlo mientras el mismo mapa sigue vivo. No comprueba persistencia en disco, recuperación tras terminar el proceso ni concurrencia entre procesos.
+El repositorio contiene pruebas de compatibilidad del motor de workflows. En `packages/dotbep-compat-test/test/workflow.test.ts`, `SharedMapStore` implementa `InstanceStore` usando un `Map<string, WorkflowInstance>` compartido entre adaptadores. Esa prueba comprueba operaciones del motor y recuperación al reinicializarlo mientras el mismo mapa sigue vivo; por sí sola no comprueba persistencia en disco ni concurrencia entre procesos.
+
+Posteriormente se incorporaron pruebas experimentales independientes de serialización, recuperación entre procesos y contrato de concurrencia. Sus resultados y límites se documentan en la sección **Evidencia experimental de las fases 1–3**. Estas pruebas no constituyen una implementación SQL ni demuestran integración de concurrencia con el motor real.
 
 La inspección local de las declaraciones distribuidas de `@dotbep/core@0.2.24` confirmó este contrato exacto:
 
@@ -98,6 +100,27 @@ Los guards de los nodos de decisión delegan en `Cs` y `tt`. Los operadores obse
 
 Estos hallazgos describen el comportamiento del paquete inspeccionado, no sustituyen validaciones de dominio. La API deberá validar reglas adicionales, tipos y límites de negocio antes de invocar el motor. No se debe confiar en los guards como frontera de seguridad ni en la validación del motor como validación completa del contrato HTTP.
 
+## Evidencia experimental de las fases 1–3
+
+Se ejecutaron tres fases de pruebas en `packages/dotbep-compat-test`. Los resultados comunicados por la ejecución local fueron:
+
+- **Fase 1 — serialización:** 13 pruebas totales aprobadas en la suite; 8 pruebas corresponden a `workflow-instance-serialization.test.ts`. Se comprobó el round-trip JSON de una instancia construida para la prueba que incluye las seis variantes del historial, las dos alternativas de `trackedAsset`, el orden y los campos opcionales. También se detectó que una propiedad con valor `undefined` desaparece en JSON y que `BigInt` y referencias circulares producen errores de serialización.
+- **Fase 2 — recuperación entre procesos:** 15 pruebas totales aprobadas. `workflow-instance-durability.test.ts` escribe un envelope JSON versionado en un archivo y lo recupera desde un proceso Node.js independiente. Esto demuestra lectura entre procesos de un archivo de prueba, no persistencia SQL, reinicio de la aplicación productiva ni consistencia ante cortes abruptos.
+- **Fase 3 — contrato de concurrencia:** 18 pruebas totales aprobadas. `workflow-instance-concurrency-contract.test.ts` implementa un `InMemoryVersionedStore` basado en `Map`, con versión esperada y rechazo de escritura obsoleta. La prueba comprueba el rechazo secuencial de una segunda escritura basada en una versión antigua. No demuestra escrituras simultáneas de múltiples procesos, control SQL mediante `rowversion` ni integración con las rutas internas de `@dotbep/core`.
+- **Verificación estática:** las ejecuciones comunicadas finalizaron con Vitest y TypeScript sin errores.
+
+### Alcance y límites de la evidencia
+
+Los tres archivos de pruebas se incorporaron a esta worktree documental junto con el `package-lock.json`. Se verificó la identidad de los cuatro archivos mediante SHA-256 respecto de sus originales en `develop`. Posteriormente se ejecutó `npm ci`, seguido de `npm test` y `npm run typecheck` desde esta rama: las siete suites y los 18 tests finalizaron correctamente, y TypeScript devolvió código de salida 0. Los archivos todavía no están incluidos en un commit.
+
+Las pruebas de serialización utilizan una instancia construida para el test; no demuestran que todos los objetos generados por el motor real sean serializables ni que todos los valores admitidos por `Record<string, unknown>` puedan persistirse sin pérdida. En particular, JSON no conserva todos los valores posibles de JavaScript. Los resultados de estas pruebas no autorizan a aceptar silenciosamente valores no representables: la futura capa de persistencia deberá validar el payload y reportar errores de forma explícita.
+
+La prueba de recuperación entre procesos utiliza un archivo temporal y un proceso Node.js hijo. No ejecuta el `Engine` contra un almacén durable, no termina y reinicia el servicio productivo, y no prueba SQL Server.
+
+El prototipo versionado prueba una regla de contrato en memoria. No cambia el contrato publicado de `InstanceStore`, que continúa siendo `saveInstance(instance): Promise<void>`. Por ello, el motor actual no entrega al almacén la versión que obtuvo al leer la instancia. El prototipo no resuelve por sí mismo la concurrencia de las operaciones reales del motor.
+
+**Conclusión:** las fases 1–3 reducen incertidumbre sobre la representación JSON de una instancia de prueba, la recuperación de un archivo entre procesos y el comportamiento esperado de un contrato versionado. No satisfacen las pruebas de aceptación de persistencia SQL, concurrencia integrada, seguridad ni operación productiva. El bloqueo arquitectónico de concurrencia permanece vigente.
+
 ## Requisitos del adaptador
 
 - Implementar exactamente los métodos y tipos publicados por `InstanceStore`; no inventar propiedades ni asumir que el tipo es JSON plano.
@@ -143,7 +166,7 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 
 1. Inspeccionar las declaraciones `.d.ts` de `InstanceStore` y `WorkflowInstance` de la versión instalada.
 2. **Completado:** confirmar el contrato exacto de `InstanceStore` en `@dotbep/core@0.2.24`; no incluye mecanismo de concurrencia.
-3. **Completado parcialmente:** inspeccionar rutas internas de lectura, escritura, validación de payload y evaluación de guards. La serialización real del objeto completo y sus round-trips siguen pendientes.
+3. **Completado parcialmente:** inspeccionar rutas internas de lectura, escritura, validación de payload y evaluación de guards. Las fases experimentales 1–3 comprobaron el round-trip JSON de una instancia construida para pruebas, la recuperación de un archivo desde otro proceso Node.js y un prototipo en memoria de rechazo de versiones obsoletas. Siguen pendientes la serialización de instancias reales generadas por el motor, la persistencia SQL y la concurrencia integrada con el motor.
 4. Diseñar y validar una extensión coordinada del contrato y del motor para concurrencia optimista, o justificar una serialización distribuida que abarque toda la operación.
 5. Aprobar el modelo SQL y recién entonces preparar una migración versionada.
 6. Implementar el adaptador y pruebas unitarias.
@@ -155,6 +178,7 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 
 - Se evita acoplar el motor genérico al modelo institucional de revisiones.
 - La persistencia puede evolucionar sin cambiar las tablas de negocio.
-- La integración productiva queda bloqueada hasta resolver el contrato de concurrencia y comprobar la serialización real.
+- La integración productiva queda bloqueada hasta resolver el contrato de concurrencia y comprobar la serialización de instancias reales generadas por el motor.
+- Las fases experimentales 1–3 aportan evidencia limitada sobre JSON, recuperación de archivos entre procesos y un contrato de concurrencia en memoria; no equivalen a persistencia SQL ni a concurrencia real integrada.
 - La validación interna de eventos y guards está caracterizada, pero no sustituye la validación de dominio ni la autorización de la API.
 - Esta ADR no crea tablas, no modifica SQL y no declara que exista una implementación funcional.
