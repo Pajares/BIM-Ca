@@ -201,7 +201,7 @@ RACI puede representarse mediante asignaciones de responsabilidades ligadas a ac
 - checksum
 - created_at
 
-Los binarios se conservarán en ACC o en el repositorio documental aprobado. La base de datos guardará referencias, metadatos y relaciones; no asumirá que todos los archivos se cargan directamente a PostgreSQL.
+Los binarios se conservarán en ACC o en el repositorio documental aprobado. La base de datos guardará referencias, metadatos y relaciones; no asumirá que todos los archivos se cargan directamente a SQL Server 2025.
 
 ### 2.6 QA/QC, revisiones e incidencias
 
@@ -382,9 +382,14 @@ Los nombres definitivos y traducciones se validarán con los procesos institucio
 ## 6. Próximas validaciones antes del esquema SQL
 
 - Contrastar entidades con los tipos reales y la API pública de `@dotbep/core`.
-- Determinar qué información se conserva dentro del paquete `.bep` y qué queda en PostgreSQL.
+- Determinar qué información se conserva dentro del paquete `.bep` y qué queda en SQL Server 2025.
 - Definir catálogo de disciplinas y entregables del piloto de edificaciones públicas.
 - Definir el modelo de usuarios, organizaciones, contratos y permisos.
 - Confirmar el flujo institucional de revisión y aprobación del expediente.
 - Definir estrategia de versionado, retención y evidencia documental.
 - Probar exportación, apertura y preservación de metadatos en paquetes BEP.
+
+
+## 7.1 Motor de persistencia de la implementación peruana
+
+La persistencia transaccional de dotBEP-PE se implementa sobre Microsoft SQL Server 2025. Las referencias anteriores a PostgreSQL se consideran antecedentes documentales y no describen el entorno SQL validado. El dominio conceptual permanece independiente del motor; los mapeos y migraciones físicos se mantienen en la capa de infraestructura.
