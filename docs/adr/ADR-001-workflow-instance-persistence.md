@@ -1,8 +1,8 @@
 # ADR-001 — Persistencia del motor de workflows
 
-**Estado:** propuesto; no implementado  
-**Fecha:** 2026-12-07  
-**Rama:** `feature/workflow-instance-store-design`  
+**Estado:** propuesto; no implementado
+**Fecha:** 2026-12-07
+**Rama:** `feature/workflow-instance-store-design`
 **Ámbito:** integración de `@dotbep/core@0.2.24` con SQL Server 2025 en dotBEP-PE
 
 ## Contexto
