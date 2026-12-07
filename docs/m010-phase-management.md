@@ -284,3 +284,13 @@ La migración:
 - conserva la transacción atómica, el historial y el control de `rowversion`.
 
 **Estado:** archivo versionado; todavía no ejecutado por el usuario en SQL Server. No se afirma que M010.11 esté aplicado ni probado. La autorización por actor, la evidencia obligatoria y el flujo excepcional de rectificación siguen pendientes en la API. La prueba forzada de rollback ante fallo de historial también sigue pendiente.
+
+
+### Hardening previo a la ejecución de M010.11
+
+La revisión adicional del archivo `011_m010_portable_phase_management.sql` corrigió dos puntos de seguridad operativa:
+
+- Las precondiciones de longitudes ahora usan `ISNULL(COL_LENGTH(...), -1)`, de modo que una columna ausente no pueda pasar inadvertida por la lógica ternaria de SQL Server.
+- Se eliminó la transacción de despliegue abierta entre separadores `GO`. El único cambio de esquema es `ALTER PROCEDURE`, que SQL Server aplica atómicamente; así se evita dejar una transacción de despliegue abierta si falla la compilación de un lote posterior.
+
+La versión revisada está versionada en `develop`. Estas correcciones fueron verificadas leyendo el archivo publicado en GitHub; no equivalen a una ejecución ni a una prueba en SQL Server.
