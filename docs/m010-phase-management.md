@@ -248,6 +248,12 @@ No ejecutar las actividades 2–9 automáticamente ni modificar DEV/QA/PROD como
 - `database/sql/001_inversiones_expedientes.sql`: línea base inicial de inversión, fase e historial.
 - Evidencia de ejecución M010.10 en `dotBEP_PE_M005_TEST`, reportada el 2026-12-07.
 
+## 10.1 Contrato de API para el cambio de fase
+
+Se incorpora la especificación `docs/contracts/investment-phase-api.md`, que define las operaciones de consulta, avance ordinario y rectificación excepcional; permisos por ámbito; matriz propuesta; validación de `rowversion`; mapeo de errores HTTP; y pruebas de aceptación de la API.
+
+El contrato es diseño, no implementación. El repositorio todavía no contiene una API de inversiones donde integrar estos controles.
+
 ## 10. Diagnóstico previo a la migración portable
 
 Se incorpora el script de solo lectura:
