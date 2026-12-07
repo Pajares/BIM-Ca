@@ -14,6 +14,8 @@
   - Rejects oversized history text explicitly before changing the investment.
   - Preserves atomic update + history insertion and rowversion concurrency.
 
+  The ALTER PROCEDURE statement is the only schema change and is atomic.
+  No user-managed transaction is held across GO batch separators.
   This script does not modify table definitions, data, catalog rows, indexes,
   constraints, permissions, or any environment other than TEST.
 */
@@ -32,9 +34,9 @@ IF OBJECT_ID(N'proyectos.Inversion', N'U') IS NULL
    OR OBJECT_ID(N'proyectos.CambiarFaseInversion', N'P') IS NULL
     THROW 51401, N'Migracion cancelada: faltan objetos M010 requeridos.', 1;
 
-IF COL_LENGTH(N'proyectos.HistorialFase', N'UsuarioExternoId') <> 300
-   OR COL_LENGTH(N'proyectos.HistorialFase', N'ReferenciaExterna') <> 1000
-   OR COL_LENGTH(N'proyectos.HistorialFase', N'Observacion') <> 2000
+IF ISNULL(COL_LENGTH(N'proyectos.HistorialFase', N'UsuarioExternoId'), -1) <> 300
+   OR ISNULL(COL_LENGTH(N'proyectos.HistorialFase', N'ReferenciaExterna'), -1) <> 1000
+   OR ISNULL(COL_LENGTH(N'proyectos.HistorialFase', N'Observacion'), -1) <> 2000
     THROW 51402, N'Migracion cancelada: las longitudes fisicas de HistorialFase no coinciden con la linea base verificada.', 1;
 
 IF COL_LENGTH(N'proyectos.Inversion', N'FaseInversionId') IS NULL
@@ -56,9 +58,6 @@ IF NOT EXISTS (SELECT 1 FROM proyectos.FaseInversion WHERE Activo = 1)
     THROW 51405, N'Migracion cancelada: no hay fases activas.', 1;
 
 PRINT N'Prevalidacion correcta. Se aplicara la definicion portable del procedimiento.';
-GO
-
-BEGIN TRANSACTION;
 GO
 
 ALTER PROCEDURE proyectos.CambiarFaseInversion
@@ -218,7 +217,7 @@ BEGIN
 END;
 GO
 
--- Verificacion posterior dentro de la transaccion de migracion.
+-- Verificacion posterior de la definicion instalada.
 IF OBJECT_ID(N'proyectos.CambiarFaseInversion', N'P') IS NULL
     THROW 51420, N'Verificacion fallida: no existe el procedimiento.', 1;
 
@@ -231,7 +230,6 @@ IF OBJECT_DEFINITION(OBJECT_ID(N'proyectos.CambiarFaseInversion')) NOT LIKE N'%5
 IF OBJECT_DEFINITION(OBJECT_ID(N'proyectos.CambiarFaseInversion')) NOT LIKE N'%51128%'
     THROW 51423, N'Verificacion fallida: no se encuentra la validacion de longitudes.', 1;
 
-COMMIT TRANSACTION;
 GO
 
 PRINT N'Migracion 011 aplicada correctamente en dotBEP_PE_M005_TEST.';
