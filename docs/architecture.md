@@ -1,8 +1,8 @@
 # Arquitectura de dotBEP-PE
 
-**Estado:** propuesta técnica inicial, con persistencia SQL Server 2025 adoptada para la implementación peruana  
-**Repositorio:** `Pajares/BIM-Ca`  
-**Rama:** `develop`  
+**Estado:** propuesta técnica inicial, con persistencia SQL Server 2025 adoptada para la implementación peruana
+**Repositorio:** `Pajares/BIM-Ca`
+**Rama:** `develop`
 **Piloto:** edificaciones públicas — desarrollo del expediente técnico
 
 ## 1. Propósito y límites
