@@ -1,6 +1,6 @@
 # Arquitectura de dotBEP-PE
 
-**Estado:** propuesta técnica inicial  
+**Estado:** propuesta técnica inicial, con persistencia SQL Server 2025 adoptada para la implementación peruana  
 **Repositorio:** `Pajares/BIM-Ca`  
 **Rama:** `develop`  
 **Piloto:** edificaciones públicas — desarrollo del expediente técnico
@@ -46,7 +46,7 @@ API y servicios de aplicación (Node.js + TypeScript)
             |       +-- QA/QC y gestión de incidencias
             |       +-- Trazabilidad, aprobaciones y reportes
             |
-            +---- Persistencia PostgreSQL
+            +---- Persistencia SQL Server 2025
             |
             +---- Adaptadores e integraciones
                     +-- ACC / Autodesk Platform Services
@@ -84,7 +84,7 @@ Contendrá el modelo de proyectos e inversiones, referencias normativas y su apl
 
 ### 4.5 Persistencia y evidencias
 
-PostgreSQL almacenará entidades de negocio, relaciones, permisos, estados, metadatos y registros de auditoría. Los archivos pesados (RVT, DWG, IFC, nubes de puntos, PDF) permanecerán en ACC u otro repositorio documental institucional. La plataforma guardará identificadores, URI, versión, huella/hash cuando sea posible, metadatos y evidencias de revisión.
+SQL Server 2025 almacenará entidades de negocio, relaciones, permisos, estados, metadatos y registros de auditoría. Los archivos pesados (RVT, DWG, IFC, nubes de puntos, PDF) permanecerán en ACC u otro repositorio documental institucional. La plataforma guardará identificadores, URI, versión, huella/hash cuando sea posible, metadatos y evidencias de revisión.
 
 El historial del paquete BEP no se considerará por sí solo un registro de auditoría institucional inmutable. Se implementará un registro de eventos separado, protegido contra modificación ordinaria y con políticas de retención.
 
@@ -130,12 +130,12 @@ La asignación concreta de responsabilidades deberá corresponder a la organizac
 
 ## 8. Despliegue inicial
 
-Se propone un monolito modular para la API, una aplicación web separada y workers Python ejecutados como procesos independientes. Docker facilitará entornos reproducibles. PostgreSQL será el repositorio transaccional; ACC o el repositorio institucional mantendrá los archivos de trabajo.
+Se propone un monolito modular para la API, una aplicación web separada y workers Python ejecutados como procesos independientes. Docker facilitará entornos reproducibles. SQL Server 2025 será el repositorio transaccional; ACC o el repositorio institucional mantendrá los archivos de trabajo.
 
 ## 9. Decisiones pendientes de validar
 
 - Estrategia de autenticación e identidad institucional.
-- Versión de Node.js, React, TypeScript y PostgreSQL.
+- Versión de Node.js, React, TypeScript y SQL Server 2025.
 - Versión y contrato de integración de `@dotbep/core`.
 - Modelo de datos peruano y correspondencia con el esquema BEP.
 - Proveedor de almacenamiento documental y política de retención.
@@ -151,3 +151,12 @@ Se propone un monolito modular para la API, una aplicación web separada y worke
 - Los archivos BIM se referencian por versión sin duplicar innecesariamente su almacenamiento.
 - Las validaciones registran reglas y versiones utilizadas.
 - La plataforma no confunde una validación automática o aceptación BIM con la aprobación administrativa del expediente.
+
+
+## 11. Alineación de persistencia (decisión de implementación)
+
+La persistencia transaccional de dotBEP-PE para la implementación peruana se realiza sobre **Microsoft SQL Server 2025**. Esta decisión prevalece sobre referencias históricas a PostgreSQL en documentos anteriores.
+
+La API debe encapsular el acceso a SQL Server mediante repositorios/adaptadores y servicios de aplicación; el dominio no debe depender de detalles del motor. Los scripts de migración deben ser versionados, específicos por motor, con precondiciones de entorno, verificación posterior y estrategia de reversión.
+
+La validación M010 se ejecutó en SQL Server 2025 Express en la base aislada `dotBEP_PE_M005_TEST`. Esto no equivale a validar despliegue en DEV, QA o PROD.
