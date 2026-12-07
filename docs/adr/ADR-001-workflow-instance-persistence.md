@@ -65,6 +65,39 @@ Una exclusión mutua local tampoco protege frente a otros procesos. Un bloqueo S
 
 La solución preferida es una evolución coordinada de `@dotbep/core` y su contrato de almacenamiento para que la versión obtenida al leer acompañe a la instancia durante toda la operación y se utilice en una escritura condicional. La escritura debe fallar explícitamente ante versión obsoleta; no debe convertirse silenciosamente en last-write-wins. El diseño concreto de esa extensión requiere modificar y probar el motor, no solo el adaptador.
 
+## Hallazgos verificados: eventos, payloads y guards
+
+La inspección estática de `dist/index.js` de `@dotbep/core@0.2.24` confirmó que la evaluación de una transición (`ue`) llama a `Fs` cuando la arista contiene `triggerEventId`. Si la función devuelve errores, la transición se rechaza con `INVALID_PAYLOAD` y se devuelve `payloadErrors`.
+
+La validación implementada por `Fs` comprueba:
+
+- Campos declarados como obligatorios: un valor `null` o `undefined` genera `missing`.
+- Tipos declarados `string`, `number` y `boolean`, mediante `typeof`; el tipo incorrecto genera `wrong_type`.
+- Patrón regex en campos de tipo string que declaran `validation`; un incumplimiento genera `invalid_format`.
+- Claves recibidas que no estén declaradas en el payload del evento; generan `unknown_field`.
+
+Limitaciones observadas en esa implementación:
+
+- No se comprueba `options` ni se utiliza `validationMessage`.
+- No se aplican reglas de rango o precisión numérica.
+- Si la construcción o evaluación de una expresión regular lanza una excepción, el `catch` la ignora y no genera un error de validación.
+- La validación solo se ejecuta en la ruta de transición cuando la arista contiene `triggerEventId`; no debe suponerse que cubre otros caminos de entrada.
+- La declaración TypeScript `IncomingEvent.payload: Record<string, unknown>` no garantiza por sí sola que los valores sean serializables como JSON.
+
+Los guards de los nodos de decisión delegan en `Cs` y `tt`. Los operadores observados son:
+
+| Operador | Semántica observada |
+|---|---|
+| `exists` | Devuelve verdadero si el valor no es `null` ni `undefined`. |
+| `eq` / `neq` | Comparación estricta de JavaScript (`===` / `!==`), sin coerción. |
+| `gt` / `lt` | Comparación solo si ambos operandos son números. |
+| `contains` | Busca subcadena cuando ambos valores son strings; para arrays utiliza `includes`. |
+| Desconocido | Devuelve falso. |
+
+**Riesgo observado en `contains`:** la expresión JavaScript permite entrar en la rama de arrays sin validar el tipo del valor buscado. En consecuencia, la comparación de elementos del array utiliza la semántica de `includes` y puede producir resultados distintos a los esperados si el payload y el valor configurado no tienen tipos compatibles.
+
+Estos hallazgos describen el comportamiento del paquete inspeccionado, no sustituyen validaciones de dominio. La API deberá validar reglas adicionales, tipos y límites de negocio antes de invocar el motor. No se debe confiar en los guards como frontera de seguridad ni en la validación del motor como validación completa del contrato HTTP.
+
 ## Requisitos del adaptador
 
 - Implementar exactamente los métodos y tipos publicados por `InstanceStore`; no inventar propiedades ni asumir que el tipo es JSON plano.
@@ -77,6 +110,7 @@ La solución preferida es una evolución coordinada de `@dotbep/core` y su contr
 - No confundir historial interno del motor con auditoría institucional.
 - No habilitar `skipRaci` fuera de pruebas aisladas.
 - Mantener credenciales SQL fuera del paquete de dominio y usar una identidad de servicio de mínimo privilegio.
+- Aplicar en la API validaciones complementarias para reglas no cubiertas por `Fs` y `tt`, incluyendo restricciones de negocio y validación estricta de los datos recibidos.
 
 ## Autorización y límites de confianza
 
@@ -102,12 +136,14 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 8. RACI: probar permisos y denegaciones con `skipRaci` desactivado.
 9. Integridad: comprobar que no se altera ninguna de las nueve tablas institucionales por las operaciones genéricas del store.
 10. Recuperación: verificar historial, estado y contexto después de reinicio.
+11. Payload: probar campos obligatorios, tipos, claves desconocidas, regex válido/inválido, regex malformado, `options` y valores límite.
+12. Guards: probar cada operador con valores compatibles e incompatibles, valores nulos y tipos inesperados.
 
 ## Secuencia de implementación
 
 1. Inspeccionar las declaraciones `.d.ts` de `InstanceStore` y `WorkflowInstance` de la versión instalada.
 2. **Completado:** confirmar el contrato exacto de `InstanceStore` en `@dotbep/core@0.2.24`; no incluye mecanismo de concurrencia.
-3. Inspeccionar y probar la serialización real del objeto completo y las rutas internas de guardado del motor.
+3. **Completado parcialmente:** inspeccionar rutas internas de lectura, escritura, validación de payload y evaluación de guards. La serialización real del objeto completo y sus round-trips siguen pendientes.
 4. Diseñar y validar una extensión coordinada del contrato y del motor para concurrencia optimista, o justificar una serialización distribuida que abarque toda la operación.
 5. Aprobar el modelo SQL y recién entonces preparar una migración versionada.
 6. Implementar el adaptador y pruebas unitarias.
@@ -120,4 +156,5 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 - Se evita acoplar el motor genérico al modelo institucional de revisiones.
 - La persistencia puede evolucionar sin cambiar las tablas de negocio.
 - La integración productiva queda bloqueada hasta resolver el contrato de concurrencia y comprobar la serialización real.
+- La validación interna de eventos y guards está caracterizada, pero no sustituye la validación de dominio ni la autorización de la API.
 - Esta ADR no crea tablas, no modifica SQL y no declara que exista una implementación funcional.
