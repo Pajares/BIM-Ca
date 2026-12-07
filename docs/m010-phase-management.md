@@ -267,3 +267,20 @@ La salida es el insumo obligatorio para comparar el esquema real con `001_invers
 ## 11. Nota de coherencia documental
 
 `docs/architecture.md` todavía contiene referencias a PostgreSQL, mientras que el modelo físico y la implementación M010 trabajada para este entorno usan SQL Server. Esta discrepancia documental debe reconciliarse en una tarea de arquitectura independiente; este documento no cambia la decisión tecnológica ni el DDL general.
+
+
+## 12. Migración M010.11 preparada para TEST
+
+Se incorpora `database/sql/011_m010_portable_phase_management.sql` en la rama `develop`.
+
+La migración:
+- comprueba que el destino sea exactamente `dotBEP_PE_M005_TEST` y valida los objetos, columnas y FK requeridos;
+- elimina la dependencia del nombre de TEST dentro de la definición del procedimiento;
+- conserva el rechazo de transacciones externas;
+- permite asignación inicial desde `NULL` a una fase activa, sujeta a autorización y evidencia obligatorias en la API;
+- exige avance ordinario de exactamente una posición según `FaseInversion.Orden`;
+- rechaza saltos y retrocesos con error 51127;
+- usa parámetros `NVARCHAR(MAX)` y valida con `DATALENGTH` los límites reales de las columnas de historial, rechazando excesos con error 51128 antes de modificar la inversión;
+- conserva la transacción atómica, el historial y el control de `rowversion`.
+
+**Estado:** archivo versionado; todavía no ejecutado por el usuario en SQL Server. No se afirma que M010.11 esté aplicado ni probado. La autorización por actor, la evidencia obligatoria y el flujo excepcional de rectificación siguen pendientes en la API. La prueba forzada de rollback ante fallo de historial también sigue pendiente.
