@@ -38,7 +38,7 @@ El adaptador SQL, cuando se implemente, será la única pieza que traduzca el co
 
 No se reutilizará `workflow.InstanciaRevision` como tabla genérica ni se alterarán las nueve tablas existentes para almacenar el estado serializado del motor.
 
-**Decisión de bloqueo:** no implementar un adaptador SQL productivo que pretenda garantizar concurrencia usando únicamente `rowversion` mientras el motor consuma el contrato actual. Primero debe ampliarse el contrato y el motor para transportar la versión leída hasta la escritura condicional, o demostrarse otra serialización distribuida que cubra la operación completa del motor. El adaptador simple puede servir únicamente para pruebas controladas de un solo proceso, nunca como solución productiva concurrente.
+**Decisión de bloqueo:** no implementar un adaptador SQL productivo que pretenda garantizar concurrencia usando únicamente `rowversion` mientras el motor consuma el contrato actual. Primero debe ampliarse el contrato y el motor para transportar la versión leída hasta la escritura condicional, o demostrarse otra serialización distribuida que cubra la operación completa del motor. La propuesta concreta de contrato versionado, su modo de compatibilidad y los riesgos de efectos externos se desarrollan en [ADR-002 — Evolución del contrato de almacenamiento para concurrencia optimista](ADR-002-versioned-instance-store-contract.md). El adaptador simple puede servir únicamente para pruebas controladas de un solo proceso, nunca como solución productiva concurrente.
 
 ## Modelo de persistencia propuesto
 
@@ -122,7 +122,9 @@ El prototipo versionado prueba una regla de contrato en memoria. No cambia el co
 
 La fase 4 sí ejecuta el motor real `@dotbep/core@0.2.24` con un adaptador de prueba `Map` y demuestra que dos operaciones concurrentes pueden terminar correctamente para sus llamadores mientras una de las transiciones se pierde en el estado persistido. La barrera hace determinista el punto de lectura: captura la copia de la instancia antes de esperar y libera ambas operaciones cuando se completan dos lecturas. Esto reproduce la carrera de lectura-modificación-escritura del motor, pero solo dentro de un proceso Node.js y un almacén en memoria. No demuestra el comportamiento de SQL Server, concurrencia entre procesos, coordinación distribuida, bloqueo transaccional ni una solución CAS.
 
-**Conclusión:** las fases 1–4 reducen incertidumbre sobre la representación JSON de una instancia de prueba, la recuperación de un archivo entre procesos, el contrato versionado esperado y la pérdida de actualizaciones en dos operaciones concurrentes del motor real usando un adaptador `Map`. No satisfacen las pruebas de aceptación de persistencia SQL, concurrencia distribuida, seguridad ni operación productiva. El bloqueo arquitectónico de concurrencia permanece vigente.
+**Prototipo adicional de contrato:** `workflow-instance-cas-contract.test.ts` contiene cuatro pruebas de un contrato compare-and-swap en memoria: dos escritores concurrentes con el mismo token, rechazo del escritor obsoleto, avance del token, inserción exclusiva y eliminación condicional. Este prototipo acompaña a ADR-002 y no debe confundirse con integración del motor. Su ejecución local queda pendiente de validación en esta rama.
+
+**Conclusión:** las fases 1–4 reducen incertidumbre sobre la representación JSON de una instancia de prueba, la recuperación de un archivo entre procesos, el contrato versionado esperado y la pérdida de actualizaciones en dos operaciones concurrentes del motor real usando un adaptador `Map`. El prototipo CAS añade una especificación ejecutable del comportamiento esperado, pero no demuestra integración con `@dotbep/core`, persistencia SQL ni concurrencia distribuida. No satisfacen las pruebas de aceptación de persistencia SQL, seguridad ni operación productiva. El bloqueo arquitectónico de concurrencia permanece vigente.
 
 ## Requisitos del adaptador
 
@@ -170,7 +172,7 @@ Las decisiones institucionales y sus evidencias seguirán persistiendo en las en
 1. Inspeccionar las declaraciones `.d.ts` de `InstanceStore` y `WorkflowInstance` de la versión instalada.
 2. **Completado:** confirmar el contrato exacto de `InstanceStore` en `@dotbep/core@0.2.24`; no incluye mecanismo de concurrencia.
 3. **Completado parcialmente:** inspeccionar rutas internas de lectura, escritura, validación de payload y evaluación de guards. Las fases experimentales 1–4 comprobaron el round-trip JSON de una instancia construida para pruebas, la recuperación de un archivo desde otro proceso Node.js, un prototipo en memoria de rechazo de versiones obsoletas y una pérdida de actualización reproducible en dos operaciones concurrentes del motor con un almacén `Map`. Siguen pendientes la serialización de instancias reales generadas por el motor, la persistencia SQL y la concurrencia entre procesos.
-4. Diseñar y validar una extensión coordinada del contrato y del motor para concurrencia optimista, o justificar una serialización distribuida que abarque toda la operación.
+4. Diseñar y validar una extensión coordinada del contrato y del motor para concurrencia optimista, o justificar una serialización distribuida que abarque toda la operación. La propuesta de contrato y sus pruebas de prototipo se documentan en [ADR-002](ADR-002-versioned-instance-store-contract.md); su aceptación e integración siguen pendientes.
 5. Aprobar el modelo SQL y recién entonces preparar una migración versionada.
 6. Implementar el adaptador y pruebas unitarias.
 7. Implementar pruebas de integración contra una base TEST aislada.
