@@ -150,6 +150,10 @@ Estas pruebas verifican la semántica del prototipo, no la integración del moto
 7. Ejecutar pruebas de estrés y de reinicio de proceso.
 8. Solo tras aprobar lo anterior, diseñar la tabla y el adaptador SQL en una base TEST aislada.
 
+## Mapa de integración del motor
+
+El inventario de rutas mutadoras y el bloqueo para integrar el token en el motor se documentan en [ADR-003 — Mapa de integración de concurrencia optimista en el motor dotBEP](./ADR-003-workflow-engine-cas-integration-map.md). ADR-003 inspecciona los puntos de lectura/escritura de `@dotbep/core@0.2.24` y establece por qué el adaptador actual no puede proporcionar CAS sin cambios en el motor.
+
 ## Riesgos y decisiones pendientes
 
 - El contrato propuesto puede requerir una versión mayor de `@dotbep/core` si se modifican métodos existentes.
