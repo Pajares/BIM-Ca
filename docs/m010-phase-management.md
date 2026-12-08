@@ -1,10 +1,10 @@
 # Cierre técnico M010 — Gestión de fase de inversión
 
-**Proyecto:** dotBEP-PE  
-**Repositorio:** `Pajares/BIM-Ca`  
-**Rama:** `develop`  
-**Fecha de cierre de pruebas:** 2026-12-07  
-**Entorno validado:** `dotBEP_PE_M005_TEST`  
+**Proyecto:** dotBEP-PE
+**Repositorio:** `Pajares/BIM-Ca`
+**Rama:** `develop`
+**Fecha de cierre de pruebas:** 2026-12-07
+**Entorno validado:** `dotBEP_PE_M005_TEST`
 **Estado:** pruebas funcionales aprobadas en TEST; controles de autorización y política de transición definidos para implementación posterior.
 
 > Este documento registra el resultado observado en TEST y define los controles siguientes. No afirma que la autorización por roles, la matriz de transiciones o la integración API estén implementadas.
